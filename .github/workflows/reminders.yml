@@ -1,19 +1,36 @@
 name: Nuggi reminders
 
-# Calls the reminder scheduler every 5 minutes (GitHub's minimum). GitHub may
-# delay scheduled runs by a few minutes under load; the endpoint's ±5 min window
-# and dedupe keys tolerate that, the breast cue arrives up to one interval late.
-# cron-job.org can run in parallel (even every minute) without double sends.
+# Backup scheduler: calls the reminder endpoint on GitHub's 5-minute cron. In
+# practice GitHub fires this only a few times a day for a quiet repo, so
+# cron-job.org (README, option A) is the primary scheduler; this run just makes
+# sure reminders still go out if that ever stops. The endpoint's ±5 min window
+# and dedupe keys make parallel schedulers safe (no double sends).
+#
+# GitHub disables scheduled workflows in public repos after 60 days without
+# commits. Re-enabling the workflow through the API resets that counter, so the
+# first step does exactly that on every scheduled run.
 on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      - name: Keep this scheduled workflow enabled
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/reminders.yml/enable" \
+            || echo "::warning::could not refresh workflow state (rate limit?)"
+
       - name: Trigger /api/cron/reminders
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}

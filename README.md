@@ -90,7 +90,11 @@ subscriptions (3× 404/410) are deleted.
 
 The breast cue is sent by the first run after the threshold, so its lag is the
 scheduler's interval: run the endpoint every minute if it should be punctual
-(cron-job.org allows that; GitHub Actions' minimum is 5 minutes).
+(cron-job.org allows that; GitHub Actions' minimum is 5 minutes, and in practice
+GitHub fires the `*/5` cron only a few times a day for a quiet repo). The
+`.github/workflows/reminders.yml` run is therefore only a backup. GitHub disables
+scheduled workflows in public repos after 60 days without commits; the workflow
+re-enables itself through the API on each run so that never happens.
 
 The same run also sends the family's **daily reminders** (*Einstellungen → Tägliche
 Erinnerungen*, e.g. "Vitamine" at 08:00): each one is pushed once per local day,
